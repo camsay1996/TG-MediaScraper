@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "TG Media Saver",
+  "version": "0.2.0",
+  "description": "Scan the open Telegram Web K chat and save its photos and videos as a ZIP.",
+  "content_scripts": [{ "matches": ["https://web.telegram.org/k/*"], "js": ["zip.js", "content.js"], "world": "MAIN" }]
+}
