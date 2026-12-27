@@ -1,6 +1,9 @@
 # TG Media Saver
 
+![Release](https://img.shields.io/github/v/release/camsay1996/TG-MediaScraper?include_prereleases)
 ![Downloads](https://img.shields.io/github/downloads-pre/camsay1996/TG-MediaScraper/total)
+![Stars](https://img.shields.io/github/stars/camsay1996/TG-MediaScraper?style=flat)
+![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
 A Chrome extension for saving photos, videos, and audio from Telegram Web, one at a time or as a ZIP.
 
@@ -29,6 +32,10 @@ A Chrome extension for saving photos, videos, and audio from Telegram Web, one a
 ### Updating
 
 Extensions loaded this way don’t update automatically. Download the new ZIP, replace the files in the same folder, click the reload icon on `chrome://extensions`, then refresh Telegram Web.
+
+## Screenshots
+<img width="1543" height="905" alt="image" src="https://github.com/user-attachments/assets/e41738cd-9363-43e3-aba8-ca053cca8a78" />
+
 
 ## Beta 2 changes
 
@@ -73,6 +80,16 @@ Please [open an issue](https://github.com/camsay1996/TG-MediaScraper/issues) wit
 ## Responsible use
 
 Download only media you’re authorized to keep, and follow channel rules and applicable laws. This project is not affiliated with Telegram.
+
+## Connect with me
+
+[Website](https://camsay1996.github.io/) ·
+[Facebook](https://www.facebook.com/mikehacker182) ·
+[Instagram](https://www.instagram.com/mikehacker182) ·
+[X](https://x.com/mikehacker182) ·
+[Telegram](https://t.me/mikehacker182) ·
+[Reddit](https://www.reddit.com/user/mikehacker182) ·
+[Discord](https://discord.com/users/212866553476153348)
 
 ## License and credits
 
