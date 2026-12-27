@@ -1,5 +1,7 @@
 # TG Media Saver
 
+![Downloads](https://img.shields.io/github/downloads-pre/camsay1996/TG-MediaScraper/total)
+
 A Chrome extension for saving photos and videos from Telegram Web, one at a time or as a ZIP.
 
 > **Beta: `0.3.0-beta.1`.** Telegram Web updates can change the page and break media detection or downloading.
