@@ -1,7 +1,14 @@
 {
   "manifest_version": 3,
   "name": "TG Media Saver",
-  "version": "0.2.0",
-  "description": "Scan the open Telegram Web K chat and save its photos and videos as a ZIP.",
-  "content_scripts": [{ "matches": ["https://web.telegram.org/k/*"], "js": ["zip.js", "content.js"], "world": "MAIN" }]
+  "version": "0.3.0",
+  "description": "Save Telegram media, including media in chats that disable saving.",
+  "content_scripts": [
+    { "matches": ["https://web.telegram.org/k/*"], "js": ["zip.js", "content.js"], "world": "MAIN" },
+    {
+      "matches": ["https://web.telegram.org/*", "https://webk.telegram.org/*", "https://webz.telegram.org/*"],
+      "js": ["telegram-media-downloader.js"],
+      "world": "MAIN"
+    }
+  ]
 }

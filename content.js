@@ -161,6 +161,15 @@ async function waitFor(fn, ms = 8000) {
   }
 }
 
+async function closeMediaViewer(viewer) {
+  const closeButton = $('.media-viewer-buttons > :last-child', viewer);
+  if (!closeButton) throw new Error('Telegram viewer close control was not found');
+  closeButton.click();
+  if (!await waitFor(() => !$('.media-viewer-whole'), 5000)) {
+    throw new Error('Telegram media viewer did not close');
+  }
+}
+
 const visibleChat = () => [...document.querySelectorAll('.bubbles-inner')]
   .filter(e => e.offsetParent)
   .reduce((largest, current) => !largest || current.scrollHeight > largest.scrollHeight ? current : largest, null);
@@ -311,23 +320,32 @@ function activateMedia(el) {
   el.dispatchEvent(new MouseEvent('click', { ...point, bubbles: true, cancelable: true, button: 0, buttons: 0, detail: 1, view: window }));
 }
 
-// Open one item in Telegram's viewer and return its data, or null if saving is not allowed
+// Open one item in Telegram's viewer and return its media data
 async function grab(item, onProgress = () => {}) {
   if (!item.el.isConnected) throw new Error('Media element is no longer in the chat');
+  const openViewer = $('.media-viewer-whole');
+  if (openViewer) await closeMediaViewer(openViewer);
   item.el.scrollIntoView({ block: 'center' });
   await sleep(500);
-  const clickTarget = item.el;
-  activateMedia(clickTarget);
-  const viewer = await waitFor(() => $('.media-viewer-whole'));
+  const clickTargets = [
+    $('img, video', item.el),
+    $('.attachment', item.el),
+    item.el
+  ].filter((target, index, targets) => target && targets.indexOf(target) === index);
+  let clickTarget, viewer;
+  for (const target of clickTargets) {
+    clickTarget = target;
+    target.scrollIntoView({ block: 'center' });
+    activateMedia(target);
+    viewer = await waitFor(() => $('.media-viewer-whole'), 1500);
+    if (viewer) break;
+  }
   if (!viewer) {
     const cls = typeof clickTarget.className === 'string' ? clickTarget.className : clickTarget.className?.baseVal || '';
     throw new Error(`viewer did not open for ${clickTarget.tagName.toLowerCase()}${cls ? `.${cls.trim().replace(/\s+/g, '.')}` : ''}`);
   }
   try {
     await sleep(2000); // permissions and full-size media load after opening
-    const button = $('.media-viewer-buttons .quality-download-options-button-menu', viewer);
-    if (viewer.classList.contains('no-forwards')) return null;
-    if (!button || button.classList.contains('hide')) throw new Error('Telegram viewer download control was missing or hidden');
     const media = await waitFor(() => {
       const candidates = [...viewer.querySelectorAll(item.type === 'video' ? 'video' : 'img')]
         .map(el => {
@@ -343,10 +361,10 @@ async function grab(item, onProgress = () => {}) {
       const count = viewer.querySelectorAll(item.type === 'video' ? 'video' : 'img').length;
       throw new Error(`media did not load (viewer has ${count} ${item.type === 'video' ? 'video' : 'image'} elements)`);
     }
+    // Telegram may hide its native control while still exposing the media URL.
     return await readMedia(media, onProgress);
   } finally {
-    $('.media-viewer-buttons > :last-child', viewer)?.click();
-    await waitFor(() => !$('.media-viewer-whole'));
+    await closeMediaViewer(viewer);
   }
 }
 
@@ -354,7 +372,7 @@ async function download(file) {
   let zip = null;
   const left = new Map([...found].filter(([key]) => selected.has(key)));
   const total = left.size;
-  let saved = 0, blocked = 0, failed = 0, idle = 0, completed = 0, firstFailure = '';
+  let saved = 0, failed = 0, idle = 0, completed = 0, firstFailure = '';
   while (running && left.size && idle < 6) {
     const item = findMedia().reverse().find(m => left.has(m.key));
     if (!item) { idle = (await scrollChat(1)) ? 0 : idle + 1; continue; }
@@ -364,12 +382,6 @@ async function download(file) {
     status(`Downloading file ${completed + 1} of ${total}…`);
     try {
       const blob = await grab(item, (loaded, size) => setFileProgress(completed + 1, total, item.type, loaded, size));
-      if (!blob) {
-        blocked++;
-        completed++;
-        setFileProgress(completed, total, item.type, 0, 0, 'Blocked by Telegram');
-        continue;
-      }
       const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg').replace('quicktime', 'mov') || (item.type === 'video' ? 'mp4' : 'jpg');
       if (!zip) zip = createZip(await file.createWritable());
       await zip.add(`${item.type}_${item.key.split('_').pop()}.${ext}`, blob);
@@ -392,10 +404,10 @@ async function download(file) {
     status('Finishing the ZIP…');
     await zip.close();
   }
-  const result = `Saved ${saved}, blocked by Telegram ${blocked}, failed ${failed}, not reached ${left.size}.`;
+  const result = `Saved ${saved}, failed ${failed}, not reached ${left.size}.`;
   status(saved
     ? `Done. ${result}`
-    : `No files saved; no ZIP was written. Telegram's native Download option must be available to save an item. ${result}${firstFailure ? ` First error: ${firstFailure}` : ''}`);
+    : `No files saved; no ZIP was written. ${result}${firstFailure ? ` First error: ${firstFailure}` : ''}`);
 }
 
 const scanButton = $('#ms-scan', ui), zipButton = $('#ms-zip', ui);
