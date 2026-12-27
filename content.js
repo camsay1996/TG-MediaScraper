@@ -1,7 +1,7 @@
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const $ = (s, root = document) => root.querySelector(s);
 let running = false;
-let found = new Map(), selected = new Set(), chatUrl = '';
+let found = new Map(), thumbnails = new Map(), selected = new Set(), chatUrl = '';
 
 const panel = document.createElement('div');
 panel.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99999;width:min(320px,calc(100vw - 36px));color:#eef5ff;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif';
@@ -31,12 +31,14 @@ header{display:flex;align-items:center;gap:11px;margin-bottom:16px}
 .media-head span,.media-row small{color:#8fa4bb}
 .list-actions{display:flex;gap:6px;margin-bottom:7px}
 .list-actions button{width:auto;min-height:27px;margin:0;padding:4px 9px;border:1px solid #ffffff14;border-radius:8px;background:#ffffff0b;color:#b9c9da;font:500 11px system-ui}
+.list-actions #ms-clear{margin-left:auto;color:#ffb5b5}
 .media-list{max-height:165px;overflow:auto;border:1px solid #ffffff10;border-radius:10px;background:#0c162288}
 .media-empty{padding:10px;color:#8fa4bb;font-size:11px}
-.media-row{display:flex;align-items:center;gap:8px;min-height:34px;padding:6px 9px;border-bottom:1px solid #ffffff0a;color:#d9e6f4;font-size:11px;cursor:pointer}
+.media-row{display:flex;align-items:center;gap:8px;min-height:42px;padding:5px 9px;border-bottom:1px solid #ffffff0a;color:#d9e6f4;font-size:11px;cursor:pointer}
 .media-row:last-child{border-bottom:0}
 .media-row input{margin:0;accent-color:#58aaff}
 .media-row .kind{width:20px;color:#8ecaff;text-align:center}
+.media-row .thumbnail{width:34px;height:34px;flex:none;border-radius:6px;background:#ffffff12;object-fit:cover}
 .media-row .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .progress-panel{margin-top:11px;padding:10px;border:1px solid #ffffff12;border-radius:11px;background:#0b1521}
 .progress-top{display:flex;justify-content:space-between;gap:8px;font-size:11px}
@@ -74,11 +76,11 @@ button:disabled{opacity:.42;cursor:not-allowed}
     <div class="count"><span>Videos</span><strong id="ms-video-count">0</strong></div>
   </div>
   <div class="media-head"><strong>Found media</strong><span id="ms-selected">0 selected</span></div>
-  <div class="list-actions"><button id="ms-all">Select all</button><button id="ms-none">Select none</button></div>
+  <div class="list-actions"><button id="ms-all">Select all</button><button id="ms-none">Select none</button><button id="ms-clear">Clear all</button></div>
   <div class="media-list" id="ms-media-list"><div class="media-empty">Scan a chat to list its media.</div></div>
   <div class="progress-panel" id="ms-progress" hidden>
     <div class="progress-top"><strong id="ms-progress-file">Ready</strong><strong id="ms-progress-percent">0%</strong></div>
-    <div class="progress-track" role="progressbar" aria-label="Current file download progress" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-track" role="progressbar" aria-label="Scan or download progress" aria-valuemin="0" aria-valuemax="100">
       <div class="progress-fill" id="ms-progress-fill"></div>
     </div>
     <div class="progress-meta" id="ms-progress-meta"></div>
@@ -108,6 +110,7 @@ const showCounts = () => {
 const updateSelectionSummary = () => {
   $('#ms-selected', ui).textContent = `${selected.size} selected`;
   zipButton.disabled = running || selected.size === 0;
+  $('#ms-clear', ui).disabled = running;
 };
 function renderMediaList() {
   const list = $('#ms-media-list', ui);
@@ -133,10 +136,21 @@ function renderMediaList() {
     const kind = document.createElement('span');
     kind.className = 'kind';
     kind.textContent = type === 'video' ? '▶' : '▧';
+    const thumbnailUrl = thumbnails.get(key);
+    if (thumbnailUrl) {
+      const thumbnail = document.createElement('img');
+      thumbnail.className = 'thumbnail';
+      thumbnail.src = thumbnailUrl;
+      thumbnail.alt = '';
+      thumbnail.loading = 'lazy';
+      label.append(checkbox, thumbnail, kind);
+    } else {
+      label.append(checkbox, kind);
+    }
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = `${type === 'video' ? 'Video' : 'Photo'} ${number} · ${key.split('_').pop()}`;
-    label.append(checkbox, kind, name);
+    label.append(name);
     fragment.append(label);
   }
   list.append(fragment);
@@ -220,14 +234,104 @@ function findMedia() {
   return found.reverse();
 }
 
-// Scroll the chat one step; false when it can no longer move
+function messageSignature(chat) {
+  const messages = chat.querySelectorAll('[data-mid]');
+  return `${messages.length}:${messages[0]?.dataset.mid || ''}:${messages[messages.length - 1]?.dataset.mid || ''}`;
+}
+
+function moveChatScroller(scroller, deltaY, sendWheel = false) {
+  const before = scroller.scrollTop;
+  if (sendWheel) {
+    scroller.dispatchEvent(new WheelEvent('wheel', {
+      deltaY,
+      deltaMode: WheelEvent.DOM_DELTA_PIXEL,
+      bubbles: true,
+      cancelable: true
+    }));
+  }
+  if (scroller.scrollTop === before) scroller.scrollTop = before + deltaY;
+}
+
+async function nudgeChat(direction) {
+  const chat = visibleChat();
+  const scroller = chat?.closest('.scrollable');
+  if (!chat || !scroller) throw new Error('Telegram chat scroller was not found.');
+  const before = `${scroller.scrollTop}/${scroller.scrollHeight}/${messageSignature(chat)}`;
+  const amount = Math.max(80, Math.min(240, scroller.clientHeight * 0.2));
+  moveChatScroller(scroller, -direction * amount, true);
+  await sleep(180);
+  moveChatScroller(scroller, direction * amount * 2, true);
+  await sleep(650);
+  return before !== `${scroller.scrollTop}/${scroller.scrollHeight}/${messageSignature(chat)}`;
+}
+
 async function scrollChat(direction) {
-  const s = visibleChat()?.closest('.scrollable');
-  if (!s) return false;
-  const before = `${s.scrollTop}/${s.scrollHeight}`;
-  s.scrollBy(0, direction * s.clientHeight * 0.8);
-  await sleep(1500);
-  return before !== `${s.scrollTop}/${s.scrollHeight}`;
+  const chat = visibleChat();
+  const s = chat?.closest('.scrollable');
+  if (!chat || !s) throw new Error('Telegram chat scroller was not found.');
+  const beforeTop = s.scrollTop;
+  const beforeHeight = s.scrollHeight;
+  const beforeMessages = messageSignature(chat);
+  let mutated = false;
+  let activity = false;
+  let lastActivity = 0;
+  let lastTop = beforeTop;
+  let lastHeight = beforeHeight;
+  let lastMessages = beforeMessages;
+  const observer = new MutationObserver(() => { mutated = true; });
+  observer.observe(chat, { childList: true, subtree: true });
+  moveChatScroller(s, direction * s.clientHeight * 0.8);
+  try {
+    for (let elapsed = 0; elapsed < 10000; elapsed += 250) {
+      await sleep(250);
+      if (!running) return { advanced: false, atBoundary: false };
+      if (!s.isConnected) throw new Error('Telegram chat changed while scanning.');
+      const currentMessages = messageSignature(chat);
+      if (mutated || lastTop !== s.scrollTop || lastHeight !== s.scrollHeight ||
+          lastMessages !== currentMessages) {
+        activity = true;
+        lastActivity = elapsed;
+      }
+      mutated = false;
+      lastTop = s.scrollTop;
+      lastHeight = s.scrollHeight;
+      lastMessages = currentMessages;
+      if (activity && elapsed >= 1000 && elapsed - lastActivity >= 750) {
+        return { advanced: true, atBoundary: false };
+      }
+    }
+    if (activity) return { advanced: true, atBoundary: false };
+    return {
+      advanced: false,
+      atBoundary: direction < 0
+        ? s.scrollTop <= 1
+        : s.scrollTop + s.clientHeight >= s.scrollHeight - 1
+    };
+  } finally {
+    observer.disconnect();
+  }
+}
+
+function thumbnailFor(el) {
+  const media = el.matches('img,video') ? el : $('img,video', el);
+  const source = media?.tagName === 'VIDEO'
+    ? media.poster
+    : media?.currentSrc || media?.src || '';
+  if (/^(https?:|blob:)/i.test(source)) return source;
+  const background = getComputedStyle(el).backgroundImage;
+  const match = background.match(/^url\(["']?(.*?)["']?\)$/);
+  return match && /^(https?:|blob:)/i.test(match[1]) ? match[1] : '';
+}
+
+function setScanProgress(count, max, state = 'Scanning history') {
+  const section = $('#ms-progress', ui);
+  section.hidden = false;
+  const percent = Math.min(100, Math.floor(count * 100 / max));
+  $('#ms-progress-file', ui).textContent = `${state} · ${count} found`;
+  $('#ms-progress-percent', ui).textContent = `${percent}%`;
+  $('#ms-progress-fill', ui).style.width = `${percent}%`;
+  $('#ms-progress-meta', ui).textContent = `${count} of ${max} requested items found`;
+  $('.progress-track', ui).setAttribute('aria-valuenow', String(percent));
 }
 
 async function scan() {
@@ -240,6 +344,7 @@ async function scan() {
   }
   const max = Number(maxValue);
   found = new Map();
+  thumbnails = new Map();
   selected = new Set();
   showCounts();
   chatUrl = location.href;
@@ -251,22 +356,68 @@ async function scan() {
     status('No open chat found. Open a Telegram Web K chat and try again.');
     return;
   }
-  let idle = 0;
-  while (running && found.size < max && idle < 6) {
+  let boundaryChecks = 0;
+  let stalledSteps = 0;
+  let lastMessageSignature = messageSignature(visibleChat());
+  let outcome = 'Stopped';
+  setScanProgress(0, max);
+  while (running && found.size < max) {
     for (const m of findMedia()) {
       if (!want[m.type] || found.size >= max || found.has(m.key)) continue;
       found.set(m.key, m.type);
+      const thumbnail = thumbnailFor(m.el);
+      if (thumbnail) thumbnails.set(m.key, thumbnail);
       selected.add(m.key);
     }
     showCounts();
+    setScanProgress(found.size, max);
     const videos = [...found.values()].filter(t => t === 'video').length;
-    status(`Found ${found.size - videos} photos and ${videos} videos…`);
-    idle = (await scrollChat(-1)) ? 0 : idle + 1;
+    status(`Scanning history: found ${found.size - videos} photos and ${videos} videos…`);
+    if (found.size >= max) {
+      outcome = 'Limit reached';
+      break;
+    }
+    const step = await scrollChat(-1);
+    const currentMessageSignature = messageSignature(visibleChat());
+    stalledSteps = currentMessageSignature === lastMessageSignature ? stalledSteps + 1 : 0;
+    lastMessageSignature = currentMessageSignature;
+    if (step.advanced) {
+      boundaryChecks = 0;
+    } else if (step.atBoundary) {
+      if (await nudgeChat(-1)) {
+        boundaryChecks = 0;
+        lastMessageSignature = messageSignature(visibleChat());
+        stalledSteps = 0;
+        continue;
+      }
+      boundaryChecks++;
+      status(`Checking for older messages… (${boundaryChecks}/3)`);
+      if (boundaryChecks >= 3) {
+        outcome = 'History end';
+        break;
+      }
+    } else {
+      boundaryChecks = 0;
+      status('Telegram paused loading history; retrying the scroll…');
+      await nudgeChat(-1);
+      stalledSteps = 0;
+      lastMessageSignature = messageSignature(visibleChat());
+    }
+    if (stalledSteps >= 4) {
+      status('Re-activating Telegram history scrolling…');
+      await nudgeChat(-1);
+      stalledSteps = 0;
+      lastMessageSignature = messageSignature(visibleChat());
+      boundaryChecks = 0;
+    }
   }
+  if (!running) outcome = 'Stopped';
   renderMediaList();
+  setScanProgress(found.size, max, outcome);
+  const completion = outcome === 'History end' ? 'Reached the oldest available message' : outcome;
   status(found.size
-    ? $('#ms-status', ui).textContent.replace('…', '.')
-    : 'No supported media found. The chat may have no loaded media, or Telegram may have changed its page layout.');
+    ? `${completion}. Found ${found.size} of ${max} requested media items.`
+    : `${completion}. No supported media found in the scanned history.`);
 }
 
 async function readMedia(url, onProgress = () => {}) {
@@ -368,22 +519,117 @@ async function grab(item, onProgress = () => {}) {
   }
 }
 
-async function download(file) {
+function triggerBlobDownload(blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'telegram-media.zip';
+  link.style.display = 'none';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 600000);
+}
+
+function memoryZipDestination() {
+  const parts = [];
+  return {
+    createWritable: async () => ({
+      write: async chunk => { parts.push(chunk); },
+      close: async () => {}
+    }),
+    finish: async () => {
+      triggerBlobDownload(new Blob(parts, { type: 'application/zip' }));
+      parts.length = 0;
+    }
+  };
+}
+
+async function zipDestination() {
+  if (typeof showSaveFilePicker === 'function') {
+    const handle = await showSaveFilePicker({
+      suggestedName: 'telegram-media.zip',
+      types: [{ accept: { 'application/zip': ['.zip'] } }]
+    });
+    return {
+      createWritable: () => handle.createWritable(),
+      finish: async () => {}
+    };
+  }
+  if (typeof navigator.storage?.getDirectory === 'function') {
+    try {
+      const directory = await navigator.storage.getDirectory();
+      const handle = await directory.getFileHandle(`tg-media-${Date.now()}.zip`, { create: true });
+      return {
+        createWritable: () => handle.createWritable(),
+        finish: async () => {
+          triggerBlobDownload(await handle.getFile());
+          setTimeout(() => {
+            if (typeof handle.remove === 'function') {
+              handle.remove().catch(err => console.warn('TG Media Saver could not remove temporary ZIP', err));
+            }
+          }, 600000);
+        }
+      };
+    } catch (err) {
+      console.warn('TG Media Saver could not create a temporary ZIP file', err);
+      status('Temporary disk storage is unavailable; using memory for the ZIP.');
+    }
+  }
+  status('Using an in-memory ZIP download; large exports need enough browser memory.');
+  return memoryZipDestination();
+}
+
+async function download(destination) {
   let zip = null;
   const left = new Map([...found].filter(([key]) => selected.has(key)));
   const total = left.size;
-  let saved = 0, failed = 0, idle = 0, completed = 0, firstFailure = '';
-  while (running && left.size && idle < 6) {
+  let saved = 0, failed = 0, boundaryChecks = 0, stalledSteps = 0, completed = 0, firstFailure = '';
+  let lastMessageSignature = messageSignature(visibleChat());
+  while (running && left.size) {
     const item = findMedia().reverse().find(m => left.has(m.key));
-    if (!item) { idle = (await scrollChat(1)) ? 0 : idle + 1; continue; }
+    if (!item) {
+      const step = await scrollChat(1);
+      const currentMessageSignature = messageSignature(visibleChat());
+      stalledSteps = currentMessageSignature === lastMessageSignature ? stalledSteps + 1 : 0;
+      lastMessageSignature = currentMessageSignature;
+      if (step.advanced) {
+        boundaryChecks = 0;
+      }
+      else if (step.atBoundary) {
+        if (await nudgeChat(1)) {
+          boundaryChecks = 0;
+          lastMessageSignature = messageSignature(visibleChat());
+          stalledSteps = 0;
+          continue;
+        }
+        boundaryChecks++;
+        if (boundaryChecks >= 3) break;
+      } else {
+        boundaryChecks = 0;
+        await nudgeChat(1);
+        stalledSteps = 0;
+        lastMessageSignature = messageSignature(visibleChat());
+      }
+      if (stalledSteps >= 4) {
+        status('Re-activating Telegram history scrolling…');
+        await nudgeChat(1);
+        stalledSteps = 0;
+        lastMessageSignature = messageSignature(visibleChat());
+        boundaryChecks = 0;
+      }
+      continue;
+    }
     left.delete(item.key);
-    idle = 0;
+    boundaryChecks = 0;
+    stalledSteps = 0;
+    lastMessageSignature = messageSignature(visibleChat());
     setFileProgress(completed + 1, total, item.type);
     status(`Downloading file ${completed + 1} of ${total}…`);
     try {
       const blob = await grab(item, (loaded, size) => setFileProgress(completed + 1, total, item.type, loaded, size));
       const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg').replace('quicktime', 'mov') || (item.type === 'video' ? 'mp4' : 'jpg');
-      if (!zip) zip = createZip(await file.createWritable());
+      if (!zip) zip = createZip(await destination.createWritable());
       await zip.add(`${item.type}_${item.key.split('_').pop()}.${ext}`, blob);
       saved++;
       completed++;
@@ -403,10 +649,11 @@ async function download(file) {
   if (zip) {
     status('Finishing the ZIP…');
     await zip.close();
+    await destination.finish();
   }
   const result = `Saved ${saved}, failed ${failed}, not reached ${left.size}.`;
   status(saved
-    ? `Done. ${result}`
+    ? `${running ? 'Done' : 'Stopped'}. ${result}`
     : `No files saved; no ZIP was written. ${result}${firstFailure ? ` First error: ${firstFailure}` : ''}`);
 }
 
@@ -426,23 +673,37 @@ $('#ms-none', ui).onclick = () => {
   selected.clear();
   renderMediaList();
 };
+$('#ms-clear', ui).onclick = () => {
+  found.clear();
+  thumbnails.clear();
+  selected.clear();
+  chatUrl = '';
+  showCounts();
+  renderMediaList();
+  $('#ms-progress', ui).hidden = true;
+  status('Cleared the media list.');
+};
 async function job(button, label, work) {
   running = true;
   button.textContent = 'Stop';
   (button === scanButton ? zipButton : scanButton).disabled = true;
+  updateSelectionSummary();
   try { await work(); } catch (err) { status(`Error: ${err.message}`); }
   running = false;
   button.textContent = label;
   scanButton.disabled = false;
-  zipButton.disabled = selected.size === 0;
+  updateSelectionSummary();
 }
 scanButton.onclick = () => running ? (running = false) : job(scanButton, 'Scan chat', scan);
 zipButton.onclick = async () => {
   if (running) return (running = false);
   if (location.href !== chatUrl) return status('The chat changed. Scan again.');
-  let file;
+  let destination;
   try {
-    file = await showSaveFilePicker({ suggestedName: 'telegram-media.zip', types: [{ accept: { 'application/zip': ['.zip'] } }] });
-  } catch { return; }
-  job(zipButton, 'Download ZIP', () => download(file));
+    destination = await zipDestination();
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    return status(`Could not prepare a ZIP destination: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  job(zipButton, 'Download ZIP', () => download(destination));
 };
