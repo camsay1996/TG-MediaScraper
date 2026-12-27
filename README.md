@@ -1,37 +1,60 @@
 # TG Media Saver
 
-**Beta release: 0.3.0-beta.1**
+A Chrome extension for saving photos and videos from Telegram Web, one at a time or as a ZIP.
 
-TG Media Saver is a Chrome extension for downloading Telegram media. It combines:
+> **Beta: `0.3.0-beta.1`.** Telegram Web updates can change the page and break media detection or downloading.
 
-- A chat scanner that collects selected photos and videos from Telegram Web K and saves them in a ZIP.
-- Per-item download buttons, based on [Telegram Media Downloader](https://github.com/Neet-Nestor/Telegram-Media-Downloader) 2.02, for media in the viewer and stories, including media Telegram marks as restricted.
+## Features
 
-## Install
-1. Download and unzip `TG-MediaScraper-0.3.0-beta.1.zip` from the [GitHub beta release](https://github.com/camsay1996/TG-MediaScraper/releases/tag/v0.3.0-beta.1).
-2. Open `chrome://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the extracted extension folder.
+- **Chat scanner:** collects the photos and videos you select in Telegram Web K and saves them as a ZIP.
+- **Per-item download button:** appears in the media viewer and stories, including for media Telegram marks as restricted. Based on [Telegram Media Downloader](https://github.com/Neet-Nestor/Telegram-Media-Downloader) 2.02.
+
+## Supported versions
+
+| Telegram Web | Address | Chat scanner | Per-item button |
+| --- | --- | :---: | :---: |
+| Web K | `web.telegram.org/k/`, `webk.telegram.org` | ✅ | ✅ |
+| Web A | `web.telegram.org/a/`, `webz.telegram.org` | ❌ | ✅ |
+
+## Installation
+
+1. Download `TG-MediaScraper-0.3.0-beta.1.zip` from the [beta release](https://github.com/camsay1996/TG-MediaScraper/releases/tag/v0.3.0-beta.1) and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder.
 4. Open or reload Telegram Web.
 
-## Use
+### Updating
+
+Extensions loaded this way don’t update automatically. Download the new ZIP, replace the files in the same folder, click the reload icon on `chrome://extensions`, then refresh Telegram Web.
+
+## Usage
+
 ### Download selected media as a ZIP
 
-On Telegram Web K, open a chat at the newest message you want, press **Scan chat**, choose the media to include, then press **Download ZIP**. Keep the tab visible while it runs.
+1. In Telegram Web K, open a chat at the newest message you want to include.
+2. Press **Scan chat**.
+3. Choose the media you want.
+4. Press **Download ZIP**, and keep the tab visible while it runs.
 
-The scanner opens each selected item in Telegram's viewer and reads its loaded media URL. If the viewer or media source does not load, that item can fail; check the status shown in the panel.
+The scanner opens each selected item in Telegram’s viewer and reads its loaded media URL. If the viewer or media doesn’t load, that item can fail, so check the status in the panel.
 
-### Download one item
+### Download a single item
 
-Open a photo, video, story, or supported media viewer and use its download button. For Telegram Web K media Telegram marks as restricted, the bundled downloader uses its own media-fetch fallback rather than Telegram's native download action.
+Open a photo, video, story or supported media viewer and click its download button. For restricted media in Web K, the bundled downloader uses its own fetch method instead of Telegram’s download action.
 
-The extension supports Telegram Web K at `web.telegram.org/k/` and `webk.telegram.org/`. The per-item downloader also supports Telegram Web A at `web.telegram.org/a/` and `webz.telegram.org/`.
+## Reporting problems
 
-## Beta notes
+Please [open an issue](https://github.com/camsay1996/TG-MediaScraper/issues) with:
 
-- This is a beta. Telegram Web updates can change its page structure and affect media detection or downloading.
-- Download only media you are authorized to keep and follow applicable channel rules and laws.
-- Report problems with the affected Telegram Web version and the exact error shown in the extension panel.
+- the Telegram Web version (K or A)
+- the exact error shown in the extension panel
 
-## Licensing
+## Responsible use
 
-The combined extension is distributed under GNU GPL-3.0; see [LICENSE](./LICENSE). The original MIT license notice for the pre-existing TG Media Saver code is retained in [LICENSE-MIT](./LICENSE-MIT). The bundled [Telegram Media Downloader](./telegram-media-downloader.js) is by Nestor Qin, retains its upstream GPL-3.0 header, and is modified so WebK restricted media uses its fetch fallback instead of Telegram's native control.
+Download only media you’re authorized to keep, and follow channel rules and applicable laws. This project is not affiliated with Telegram.
+
+## License and credits
+
+The combined extension is distributed under [GNU GPL-3.0](./LICENSE). The original MIT notice for the earlier TG Media Saver code is kept in [LICENSE-MIT](./LICENSE-MIT).
+
+The bundled [`telegram-media-downloader.js`](./telegram-media-downloader.js) is by Nestor Qin. It keeps its upstream GPL-3.0 header and is modified so restricted media in Web K uses its fetch fallback instead of Telegram’s native control.
