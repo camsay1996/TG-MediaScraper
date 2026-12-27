@@ -2,13 +2,14 @@
 
 ![Downloads](https://img.shields.io/github/downloads-pre/camsay1996/TG-MediaScraper/total)
 
-A Chrome extension for saving photos and videos from Telegram Web, one at a time or as a ZIP.
+A Chrome extension for saving photos, videos, and audio from Telegram Web, one at a time or as a ZIP.
 
-> **Beta: `0.3.0-beta.2`.** Telegram Web updates can change the page and break media detection or downloading.
+> **Beta: `0.3.0-beta.3`.** Telegram Web updates can change the page and break media detection or downloading.
 
 ## Features
 
-- **Chat scanner:** collects the photos and videos you select in Telegram Web K, shows thumbnails and scan progress, and saves them as a ZIP.
+- **Chat scanner:** collects the photos, videos, and audio/voice messages you select in Telegram Web K, shows thumbnails and scan progress, and saves them as a ZIP.
+- **Collapsible sidebar:** minimizes to a small right-edge icon so Telegram controls remain accessible, then opens with one click.
 - **Per-item download button:** appears in the media viewer and stories, including for media Telegram marks as restricted. Based on [Telegram Media Downloader](https://github.com/Neet-Nestor/Telegram-Media-Downloader) 2.02.
 
 ## Supported versions
@@ -20,7 +21,7 @@ A Chrome extension for saving photos and videos from Telegram Web, one at a time
 
 ## Installation
 
-1. Download `TG-MediaScraper-0.3.0-beta.2.zip` from the [beta release](https://github.com/camsay1996/TG-MediaScraper/releases/tag/v0.3.0-beta.2) and unzip it.
+1. Download `TG-MediaScraper-0.3.0-beta.3.zip` from the [beta release](https://github.com/camsay1996/TG-MediaScraper/releases/tag/v0.3.0-beta.3) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder.
 4. Open or reload Telegram Web.
@@ -36,6 +37,13 @@ Extensions loaded this way don’t update automatically. Download the new ZIP, r
 - Fixed ZIP downloads searching in the wrong history direction after a scan.
 - Added a browser-storage download fallback when the save-location picker is unavailable.
 
+## Beta 3 changes
+
+- Added scanning and ZIP download support for Telegram audio and voice messages, including `.ogg` voice clips.
+- Improved large ZIP runs with per-item retries, a second history-direction pass for unlocated selections, and clearer failure details.
+- Improved discovery of smaller media previews.
+- Reworked the panel as a modern collapsible sidebar with a right-edge restore icon; it starts minimized so Telegram content remains accessible.
+
 ## Usage
 
 ### Download selected media as a ZIP
@@ -48,6 +56,8 @@ Extensions loaded this way don’t update automatically. Download the new ZIP, r
 Scanning runs asynchronously so the Telegram page remains responsive. It moves through older history and stops only when it reaches the requested media limit or confirms the oldest history is loaded. It leaves the chat at the scanned position so **Download ZIP** can locate the selected items. If the browser has no save-location picker, the ZIP is downloaded using temporary browser storage. You can stop a scan or use **Clear all** to remove its results.
 
 The scanner opens each selected item in Telegram’s viewer and reads its loaded media URL. If the viewer or media doesn’t load, that item can fail, so check the status in the panel.
+
+Select **Audio** to include Telegram audio/voice messages in the ZIP; voice clips are saved as `.ogg` when Telegram provides the audio MIME type.
 
 ### Download a single item
 
